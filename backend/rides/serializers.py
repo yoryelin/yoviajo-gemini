@@ -1,8 +1,14 @@
+"""
+Serializadores para convertir los Modelos de Django a JSON y viceversa.
+"""
+# pylint: disable=no-member
+
 from rest_framework import serializers
 from .models import Ride, Booking, RideRequest
 
 
 class RideSerializer(serializers.ModelSerializer):
+    """Serializador para el modelo Ride (Oferta)."""
     driver_name = serializers.ReadOnlyField(source='driver.username')
 
     class Meta:
@@ -12,6 +18,7 @@ class RideSerializer(serializers.ModelSerializer):
 
 
 class BookingSerializer(serializers.ModelSerializer):
+    """Serializador para el modelo Booking (Reserva)."""
     class Meta:
         model = Booking
         fields = '__all__'
@@ -19,10 +26,10 @@ class BookingSerializer(serializers.ModelSerializer):
 
 
 class RideRequestSerializer(serializers.ModelSerializer):
+    """Serializador para el modelo RideRequest (Demanda)."""
     passenger_name = serializers.ReadOnlyField(source='passenger.username')
 
     class Meta:
         model = RideRequest
         fields = '__all__'
-        # Campos que el usuario NO puede editar manualmente
         read_only_fields = ['passenger', 'status', 'is_fee_paid']

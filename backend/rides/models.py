@@ -1,3 +1,9 @@
+"""
+Módulo de definición de Modelos para la aplicación de Viajes (Rides).
+Incluye Ofertas (Ride), Reservas (Booking) y Solicitudes de Pasajeros (RideRequest).
+"""
+# pylint: disable=no-member
+
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils.translation import gettext_lazy as _
@@ -7,6 +13,9 @@ from django.core.validators import MinValueValidator
 
 
 class Ride(models.Model):
+    """
+    Representa un viaje ofertado por un conductor.
+    """
     class Meta:
         verbose_name = _("Viaje (Oferta)")
         verbose_name_plural = _("Viajes (Ofertas)")
@@ -47,11 +56,11 @@ class Ride(models.Model):
 
 class RideRequest(models.Model):
     """
-    Representa la intención de viaje de un pasajero.
-    Base para el sistema de 'Match' y 'Notificaciones'.
+    Representa la intención de viaje de un pasajero (Solicitud).
     """
 
     class RequestStatus(models.TextChoices):
+        """Enumeración de estados posibles para una solicitud."""
         ACTIVE = 'active', _('Buscando')
         MATCHED = 'matched', _('Conseguido')
         EXPIRED = 'expired', _('Vencido')
@@ -69,11 +78,9 @@ class RideRequest(models.Model):
         verbose_name=_("Pasajero")
     )
 
-    # Ruta deseada
     origin = models.CharField(_("Origen Deseado"), max_length=100)
     destination = models.CharField(_("Destino Deseado"), max_length=100)
 
-    # Ventana de Tiempo (Flexibilidad)
     date = models.DateField(_("Fecha de Viaje"))
     time_window_start = models.TimeField(
         _("Hora Inicio Rango"), help_text=_("Desde qué hora puedes salir"))
@@ -87,7 +94,6 @@ class RideRequest(models.Model):
             "Indica si el pasajero acepta propuestas fuera de su rango horario estricto.")
     )
 
-    # Economía y Negocio
     proposed_price = models.DecimalField(
         _("Presupuesto Estimado"),
         max_digits=10,
@@ -96,14 +102,12 @@ class RideRequest(models.Model):
         help_text=_("Cuánto está dispuesto a pagar (opcional)")
     )
 
-    # Monetización: Tasa de Servicio
     is_fee_paid = models.BooleanField(
         _("Tasa de Servicio Pagada"),
         default=False,
         help_text=_("Si es True, el pasajero pagó para desbloquear contacto.")
     )
 
-    # Estado del Ciclo de Vida
     status = models.CharField(
         _("Estado"),
         max_length=20,
@@ -120,6 +124,9 @@ class RideRequest(models.Model):
 
 
 class Booking(models.Model):
+    """
+    Representa la reserva de un asiento en un Viaje ofertado.
+    """
     class Meta:
         verbose_name = _("Reserva")
         verbose_name_plural = _("Reservas")
