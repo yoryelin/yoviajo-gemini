@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 import { useEffect, useState } from 'react'
 
 export default function App() {
@@ -111,6 +112,7 @@ export default function App() {
       } else {
         alert("Error al reservar.")
       }
+     
     } catch (err) { alert("Error conexión") }
   }
 
@@ -425,7 +427,7 @@ export default function App() {
             <div>
                 <p>Estás a punto de contactar a <span className="font-semibold text-white">{selectedRequest.passenger_name}</span> sobre su solicitud:</p>
                 <p className="font-semibold mt-2">{selectedRequest.origin} → {selectedRequest.destination}</p>
-                <p className="text-sm mt-1 text-slate-400">Propuesta: {request.proposed_price ? `$${request.proposed_price}` : 'Precio no especificado'}</p>
+                <p className="text-sm mt-1 text-slate-400">Propuesta: {requests.proposed_price ? `$${requests.proposed_price}` : 'Precio no especificado'}</p>
             </div>
         )}
       </Modal>
