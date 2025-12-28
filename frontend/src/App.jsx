@@ -128,7 +128,7 @@ export default function App() {
     setRequestForm({...requestForm, [e.target.name]: val})
   }
 
-  // --- SUB-COMPONENTES PARA TARJETAS ---
+  // --- SUB-COMPONENTES VISUALES ---
   
   const TicketCard = ({ type, data, onAction, isActionDisabled }) => {
     const isDriver = type === 'driver'
@@ -139,7 +139,7 @@ export default function App() {
 
     return (
         <div className={`relative bg-slate-800 rounded-xl p-4 mb-3 shadow-lg flex flex-col gap-2 ${colorClass} group hover:translate-x-1 transition-transform duration-300`}>
-            {/* Muesca Decorativa (Ticket Stub) */}
+            {/* Muesca Decorativa */}
             <div className="absolute -right-3 top-1/2 w-6 h-6 bg-[#0f172a] rounded-full transform -translate-y-1/2 z-10"></div>
             <div className="border-r-2 border-dashed border-slate-600 absolute right-0 top-2 bottom-2 w-px"></div>
 
@@ -182,7 +182,8 @@ export default function App() {
   // --- RENDER ---
   return (
     <div className="min-h-screen bg-[#0f172a] text-slate-200 font-sans p-4 relative overflow-hidden flex flex-col">
-      {/* INYECCIÓN DE ESTILOS GLOBALES + ANIMACIONES */}
+      
+      {/* 1. ESTILOS GLOBALES */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;700;800&display=swap');
         .font-logo { font-family: 'Fredoka', sans-serif; }
@@ -198,17 +199,37 @@ export default function App() {
         /* Animación FLOTAR (Marker) */
         .animate-float { animation: float 3s ease-in-out infinite; }
         @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+
+        /* Animación BRILLO (Lema) */
+        @keyframes shimmer {
+            0% { color: #475569; text-shadow: none; }
+            50% { color: #e2e8f0; text-shadow: 0 0 8px rgba(255,255,255,0.8); }
+            100% { color: #475569; text-shadow: none; }
+        }
         
         .custom-scroll::-webkit-scrollbar { width: 6px; }
         .custom-scroll::-webkit-scrollbar-track { background: transparent; }
         .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
       `}</style>
+       {/* FONDO PLANO CALLEJERO (Minimalista Vectorial) */}
+        <div className="fixed inset-0 z-0 pointer-events-none">
+          <img
+            src="https://images.unsplash.com/photo-1577086663218-f213df63f707?q=80&w=2000&auto=format&fit=crop"
+            alt="Plano Urbano"
+            className="w-full h-full object-cover opacity-10 invert brightness-150 grayscale"
+          />
 
-      {/* HEADER GIGANTE Y ANIMADO */}
-      <header className="flex-none bg-slate-900/80 backdrop-blur-md p-6 rounded-[2rem] border border-slate-800 flex justify-between items-center shadow-2xl z-50 mb-6">
-        <div className="flex items-center gap-2">
+          {/* Degradado suave inferior para integrar */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0f172a] via-transparent to-transparent" />
+        </div>
+
+
+      {/* 2. HEADER: LOGO ANIMADO + LEMA */}
+      <header className="flex-none bg-slate-900/80 backdrop-blur-md p-6 rounded-[2rem] border border-slate-800 flex flex-col md:flex-row justify-between items-center shadow-2xl z-50 mb-6 gap-6">
+        
+        <div className="flex flex-col md:flex-row items-center gap-8">
             {/* Título Animado Letra por Letra */}
-            <h1 className="text-5xl md:text-7xl font-black font-logo tracking-wide drop-shadow-xl flex items-center">
+            <h1 className="text-5xl md:text-7xl font-black font-logo tracking-wide drop-shadow-xl flex items-center gap-1">
                 
                 {/* Parte "Yo" (Cyan) */}
                 <span className="flex">
@@ -238,16 +259,34 @@ export default function App() {
                     <div className="w-3 h-3 md:w-4 md:h-4 bg-yellow-400 rounded-full mt-1 shadow-lg shadow-yellow-400/50"></div>
                 </div>
             </h1>
+
+            {/* LEMA ANIMADO (Efecto Brillo) */}
+            <div className="hidden md:flex flex-col justify-center border-l-2 border-slate-700/50 pl-6 h-14">
+                <div className="flex text-lg font-bold font-logo uppercase tracking-widest">
+                    {"CONECTANDO PERSONAS".split("").map((char, i) => (
+                        <span key={i} className="text-slate-600" style={{ animation: `shimmer 3s infinite linear`, animationDelay: `${i * 0.05}s` }}>
+                            {char === ' ' ? '\u00A0' : char}
+                        </span>
+                    ))}
+                </div>
+                <div className="flex text-lg font-bold font-logo uppercase tracking-widest mt-[-4px]">
+                    {"UNIENDO DESTINOS".split("").map((char, i) => (
+                        <span key={i} className="text-slate-600" style={{ animation: `shimmer 3s infinite linear`, animationDelay: `${(i + 15) * 0.05}s` }}>
+                            {char === ' ' ? '\u00A0' : char}
+                        </span>
+                    ))}
+                </div>
+            </div>
         </div>
         
         {/* Indicador de Estado */}
-        <div className="flex items-center gap-3 bg-slate-950/50 px-4 py-2 rounded-full border border-slate-700/50">
+        <div className="flex items-center gap-3 bg-slate-950/50 px-4 py-2 rounded-full border border-slate-700/50 self-center md:self-auto">
              {loading && <span className="text-xs font-bold text-slate-500 animate-pulse">Sincronizando...</span>}
              <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]"></div>
         </div>
       </header>
 
-      {/* GRID 2x2 PRINCIPAL */}
+      {/* 3. GRID 2x2 PRINCIPAL */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-0">
         
         {/* === COLUMNA IZQUIERDA: MUNDO CONDUCTOR === */}
@@ -336,7 +375,7 @@ export default function App() {
                     <h3 className="text-sm font-bold text-pink-400 uppercase tracking-wider">4. Pasajeros Buscando</h3>
                     <span className="bg-pink-900/30 text-pink-300 text-xs px-2 py-0.5 rounded font-mono">{requests.length}</span>
                 </div>
-                <div className="flex-1 overflow-y-auto pr-1 custom-scroll">
+                <div class="flex-1 overflow-y-auto pr-1 custom-scroll">
                     {requests.map(req => (
                         <TicketCard 
                             key={req.id} 
@@ -383,7 +422,7 @@ export default function App() {
           <div className="bg-slate-800 border-2 border-pink-500 rounded-[2.5rem] p-8 w-full max-w-sm shadow-2xl relative z-10">
             <div className="text-center mb-6">
                 <h3 className="font-black text-white text-2xl font-logo mb-1">Enviar Mensaje</h3>
-                <p className="text-slate-400 text-xs font-bold uppercase">Para: <span className="text-pink-400">{selectedRequest.passenger_name}</span></p>
+                <p classname="text-slate-400 text-xs font-bold uppercase">Para: <span className="text-pink-400">{selectedRequest.passenger_name}</span></p>
             </div>
             <textarea 
                 className="w-full bg-slate-900 border-2 border-slate-700 rounded-2xl p-4 text-white text-sm font-bold mb-6 h-32 focus:border-pink-500 outline-none resize-none placeholder-slate-600 transition" 
