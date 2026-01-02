@@ -1,9 +1,17 @@
 """
-Utilidades para geolocalización y generación de enlaces de Maps
+Utilidades para geolocalización y generación de enlaces de Maps.
 """
+from typing import Optional
 
-def generate_google_maps_url(origin: str, destination: str, origin_lat: float = None, origin_lng: float = None, 
-                             dest_lat: float = None, dest_lng: float = None) -> str:
+
+def generate_google_maps_url(
+    origin: str, 
+    destination: str, 
+    origin_lat: Optional[float] = None, 
+    origin_lng: Optional[float] = None, 
+    dest_lat: Optional[float] = None, 
+    dest_lng: Optional[float] = None
+) -> str:
     """
     Genera un enlace de Google Maps para navegación desde origen a destino.
     
@@ -19,7 +27,7 @@ def generate_google_maps_url(origin: str, destination: str, origin_lat: float = 
         return f"https://www.google.com/maps/dir/?api=1&origin={origin_encoded}&destination={dest_encoded}&travelmode=driving"
 
 
-def generate_maps_search_url(location: str, lat: float = None, lng: float = None) -> str:
+def generate_maps_search_url(location: str, lat: Optional[float] = None, lng: Optional[float] = None) -> str:
     """
     Genera un enlace para buscar una ubicación en Google Maps.
     """

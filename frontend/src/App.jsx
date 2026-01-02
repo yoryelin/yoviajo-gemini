@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAuth } from './context/AuthContext'
 
 // ==========================================
 // 1. COMPONENTES UI (TARJETA)
@@ -77,25 +78,47 @@ const TicketCard = ({ data, isDriver }) => {
 // 2. APP PRINCIPAL
 // ==========================================
 export default function App() {
-  const API_URL = 'http://127.0.0.1:8001/api'
+  const { user, logout } = useAuth()
+  const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001/api'
   
   // Datos y Estados
-  const [user] = useState({ id: 1, name: 'Viajero' })
   const [rides, setRides] = useState([])
   const [requests, setRequests] = useState([])
   
   const [offer, setOffer] = useState({ origin: '', destination: '', date: '', price: '' })
   const [reqData, setReqData] = useState({ origin: '', destination: '', date: '', price: '' })
 
-  const fetchData = async () => {
-    try {
-      const [r1, r2] = await Promise.all([ fetch(`${API_URL}/rides/`), fetch(`${API_URL}/requests/`) ])
-      if (r1.ok) setRides(await r1.json())
-      if (r2.ok) setRequests(await r2.json())
-    } catch (e) { console.error(e) }
+  // Función para hacer fetch autenticado
+  const authFetch = async (url, options = {}) => {
+    const token = localStorage.getItem('token')
+    return fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+        ...options.headers,
+      },
+    })
   }
 
-  useEffect(() => { fetchData() }, [])
+  const fetchData = async () => {
+    try {
+      const [r1, r2] = await Promise.all([ 
+        fetch(`${API_URL}/rides/`), 
+        fetch(`${API_URL}/requests/`) 
+      ])
+      if (r1.ok) setRides(await r1.json())
+      if (r2.ok) setRequests(await r2.json())
+    } catch (e) { 
+      console.error(e) 
+    }
+  }
+
+  useEffect(() => { 
+    if (user) {
+      fetchData()
+    }
+  }, [user])
 
   // --- ANIMACIONES CSS (Inyectadas) ---
   const styles = `
@@ -123,23 +146,51 @@ export default function App() {
   const handlePublishRide = async (e) => {
     e.preventDefault()
     try {
-        await fetch(`${API_URL}/rides/`, {
-            method: 'POST', headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({...offer, departure_time: offer.date, price: parseInt(offer.price), available_seats: 4, driver: user.id})
+      const response = await authFetch(`${API_URL}/rides/`, {
+        method: 'POST',
+        body: JSON.stringify({
+          ...offer, 
+          departure_time: offer.date, 
+          price: parseInt(offer.price), 
+          available_seats: 4
         })
-        alert("¡Publicado!"); setOffer({origin:'', destination:'', date:'', price:''}); fetchData();
-    } catch (e) { alert("Error") }
+      })
+      
+      if (response.ok) {
+        alert("¡Publicado!")
+        setOffer({origin:'', destination:'', date:'', price:''})
+        fetchData()
+      } else {
+        const error = await response.json()
+        alert(error.detail || "Error al publicar")
+      }
+    } catch (e) { 
+      alert("Error de conexión") 
+    }
   }
 
   const handlePublishReq = async (e) => {
     e.preventDefault()
     try {
-        await fetch(`${API_URL}/requests/`, {
-            method: 'POST', headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({...reqData, proposed_price: parseInt(reqData.price), passenger: user.id})
+      const response = await authFetch(`${API_URL}/requests/`, {
+        method: 'POST',
+        body: JSON.stringify({
+          ...reqData, 
+          proposed_price: parseInt(reqData.price)
         })
-        alert("¡Solicitado!"); setReqData({origin:'', destination:'', date:'', price:''}); fetchData();
-    } catch (e) { alert("Error") }
+      })
+      
+      if (response.ok) {
+        alert("¡Solicitado!")
+        setReqData({origin:'', destination:'', date:'', price:''})
+        fetchData()
+      } else {
+        const error = await response.json()
+        alert(error.detail || "Error al solicitar")
+      }
+    } catch (e) { 
+      alert("Error de conexión") 
+    }
   }
 
   const handleOfferChange = (e) => setOffer({ ...offer, [e.target.name]: e.target.value })
@@ -217,11 +268,18 @@ export default function App() {
             <div className="flex items-center gap-3 bg-slate-900/50 border border-slate-700/50 px-4 py-1.5 rounded-full hover:border-slate-600 transition cursor-default group">
                 <div className="flex flex-col text-right">
                     <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest group-hover:text-cyan-400 transition">Sesión</span>
-                    <span className="text-xs font-bold text-slate-300">{user.name}</span>
+                    <span className="text-xs font-bold text-slate-300">{user?.name || 'Usuario'}</span>
                 </div>
                 <div className="h-8 w-8 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 p-0.5 shadow-lg shadow-cyan-500/20">
                     <div className="h-full w-full bg-slate-950 rounded-full flex items-center justify-center text-xs">👤</div>
                 </div>
+                <button
+                  onClick={logout}
+                  className="ml-2 px-3 py-1 text-[10px] font-bold text-slate-400 hover:text-red-400 transition uppercase tracking-wider"
+                  title="Cerrar sesión"
+                >
+                  Salir
+                </button>
             </div>
 
         </div>

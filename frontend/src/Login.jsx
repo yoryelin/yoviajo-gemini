@@ -1,13 +1,15 @@
 import { useState } from 'react'
+import { useAuth } from './context/AuthContext'
 
-export default function Login({ onLogin }) {
+export default function Login() {
+  const { login } = useAuth()
   const [isRegistering, setIsRegistering] = useState(false)
   const [formData, setFormData] = useState({ email: '', password: '', name: '' })
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
 
-  // API URL (Asegúrate de que coincida con el puerto de tu backend)
-  const API_URL = 'http://127.0.0.1:8001/api'
+  // API URL desde variables de entorno
+  const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001/api'
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError(null)
@@ -45,14 +47,15 @@ export default function Login({ onLogin }) {
       // Si es login, data contiene { access_token, user }
       const userData = isRegistering ? data : data.user
       
-      // Si nos registramos, intentamos loguear automáticamente o pedimos login
+      // Si nos registramos, pedimos que inicie sesión
       if (isRegistering) {
          alert("¡Cuenta creada! Ahora inicia sesión.")
          setIsRegistering(false)
+         setFormData({ email: formData.email, password: '', name: '' })
          setLoading(false)
       } else {
-         // Login exitoso -> Pasamos el usuario real al Dashboard
-         onLogin(userData)
+         // Login exitoso -> Guardar en contexto
+         login(userData, data.access_token)
       }
 
     } catch (err) {
