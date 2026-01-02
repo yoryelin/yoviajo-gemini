@@ -18,4 +18,5 @@ class User(Base):
 
     rides_offered = relationship("Ride", back_populates="driver")
     rides_requested = relationship("RideRequest", back_populates="passenger")
+    bookings = relationship("Booking", back_populates="passenger")
 

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import engine, Base
 from app.models import User, Ride, RideRequest
-from app.api.routes import auth, rides, requests, geocode
+from app.api.routes import auth, rides, requests, geocode, bookings
 
 # Crear tablas en la base de datos
 Base.metadata.create_all(bind=engine)
@@ -30,6 +30,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(rides.router)
 app.include_router(requests.router)
+app.include_router(bookings.router)
 app.include_router(geocode.router)
 
 

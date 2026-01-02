@@ -4,7 +4,7 @@ import { useAuth } from './context/AuthContext'
 // ==========================================
 // 1. COMPONENTES UI (TARJETA)
 // ==========================================
-const TicketCard = ({ data, isDriver }) => {
+const TicketCard = ({ data, isDriver, onReserve, user, authFetch, API_URL }) => {
   const borderClass = isDriver ? 'border-cyan-500 shadow-cyan-500/10' : 'border-pink-500 shadow-pink-500/10'
   const btnClass = isDriver ? 'bg-cyan-600 hover:bg-cyan-500' : 'bg-pink-600 hover:bg-pink-500'
   
@@ -12,7 +12,7 @@ const TicketCard = ({ data, isDriver }) => {
     ? new Date(data.departure_time).toLocaleDateString() 
     : (data.date || 'Pendiente')
 
-  // Función para abrir Maps
+  // Función para abrir Maps (Geolocalización - Corazón del sistema!)
   const openMaps = (e) => {
     e.stopPropagation()
     if (data.maps_url) {
@@ -23,6 +23,35 @@ const TicketCard = ({ data, isDriver }) => {
       const destination = encodeURIComponent(data.destination)
       const fallbackUrl = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=driving`
       window.open(fallbackUrl, '_blank', 'noopener,noreferrer')
+    }
+  }
+
+  // Función para reservar (con geolocalización integrada)
+  const handleReserve = async () => {
+    if (!isDriver && user && authFetch && API_URL) {
+      try {
+        const response = await authFetch(`${API_URL}/bookings/`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ride_id: data.id,
+            seats_booked: 1
+          })
+        })
+        
+        if (response.ok) {
+          const booking = await response.json()
+          const total = data.price * 1
+          alert(`✅ ¡Reserva realizada!\n\nViaje: ${data.origin} → ${data.destination}\nTotal: $${total}\n\n📍 Haz clic en "Ver Ruta" para ver la ruta en Maps con geolocalización.`)
+          if (onReserve) onReserve()
+        } else {
+          const error = await response.json()
+          alert(`❌ ${error.detail || 'Error al realizar la reserva'}`)
+        }
+      } catch (e) {
+        alert('❌ Error de conexión')
+      }
+    } else if (!user) {
+      alert('⚠️ Debes iniciar sesión para reservar')
     }
   }
 
@@ -63,10 +92,11 @@ const TicketCard = ({ data, isDriver }) => {
             <span>Ver Ruta</span>
           </button>
           <button 
-              onClick={() => alert("Funcionalidad en desarrollo")} 
-              className={`flex-1 px-4 py-2 rounded-lg text-white text-[10px] font-bold uppercase tracking-widest shadow-lg transition-all active:scale-95 ${btnClass}`}
+              onClick={isDriver ? () => alert("Ver detalles del viaje") : handleReserve}
+              className={`flex-1 px-4 py-2 rounded-lg text-white text-[10px] font-bold uppercase tracking-widest shadow-lg transition-all active:scale-95 ${btnClass} ${!user && !isDriver ? 'opacity-50 cursor-not-allowed' : ''}`}
+              disabled={!user && !isDriver}
           >
-             {isDriver ? 'Reservar' : 'Contactar'}
+             {isDriver ? 'Gestionar' : user ? 'Reservar' : 'Inicia sesión'}
           </button>
         </div>
       </div>
@@ -313,7 +343,7 @@ export default function App() {
                 </div>
                 <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 pl-2">Ofertas Recientes</h3>
-                    {rides.map(r => <TicketCard key={r.id} data={r} isDriver={true} />)}
+                    {rides.map(r => <TicketCard key={r.id} data={r} isDriver={true} user={user} authFetch={authFetch} API_URL={API_URL} onReserve={fetchData} />)}
                 </div>
             </section>
 
@@ -339,7 +369,7 @@ export default function App() {
                 </div>
                 <div>
                     <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 pl-2">Solicitudes Recientes</h3>
-                    {requests.map(r => <TicketCard key={r.id} data={r} isDriver={false} />)}
+                    {requests.map(r => <TicketCard key={r.id} data={r} isDriver={false} user={user} authFetch={authFetch} API_URL={API_URL} onReserve={fetchData} />)}
                 </div>
             </section>
 

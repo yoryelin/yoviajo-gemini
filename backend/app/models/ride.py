@@ -24,6 +24,7 @@ class Ride(Base):
 
     driver_id = Column(Integer, ForeignKey("users.id"))
     driver = relationship("User", back_populates="rides_offered")
+    bookings = relationship("Booking", back_populates="ride", cascade="all, delete-orphan")
 
 
 class RideRequest(Base):
