@@ -1,441 +1,292 @@
 import { useEffect, useState } from 'react'
 
+// ==========================================
+// 1. COMPONENTES UI (TARJETA)
+// ==========================================
+const TicketCard = ({ data, isDriver }) => {
+  const borderClass = isDriver ? 'border-cyan-500 shadow-cyan-500/10' : 'border-pink-500 shadow-pink-500/10'
+  const btnClass = isDriver ? 'bg-cyan-600 hover:bg-cyan-500' : 'bg-pink-600 hover:bg-pink-500'
+  
+  const displayDate = data.departure_time 
+    ? new Date(data.departure_time).toLocaleDateString() 
+    : (data.date || 'Pendiente')
+
+  // Función para abrir Maps
+  const openMaps = (e) => {
+    e.stopPropagation()
+    if (data.maps_url) {
+      window.open(data.maps_url, '_blank', 'noopener,noreferrer')
+    } else {
+      // Fallback: generar URL básica si no hay maps_url
+      const origin = encodeURIComponent(data.origin)
+      const destination = encodeURIComponent(data.destination)
+      const fallbackUrl = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=driving`
+      window.open(fallbackUrl, '_blank', 'noopener,noreferrer')
+    }
+  }
+
+  return (
+    <div className={`relative mb-4 p-5 rounded-2xl bg-slate-900 border-l-4 shadow-lg transition-transform hover:translate-x-1 duration-300 ${borderClass}`}>
+      <div className="flex justify-between items-start mb-3">
+        <div className="flex-1">
+          <h4 className="font-bold text-white text-lg flex items-center gap-2">
+            {data.origin} 
+            <span className="text-slate-600 text-sm">➜</span> 
+            {data.destination}
+          </h4>
+          <div className="mt-1 inline-flex items-center gap-2 bg-slate-950/50 px-2 py-1 rounded border border-slate-800">
+             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">📅 {displayDate}</span>
+          </div>
+        </div>
+        <div className="text-right ml-4">
+           {data.price && <span className="text-2xl font-black text-white tracking-tighter">${data.price}</span>}
+        </div>
+      </div>
+      
+      <div className="border-t border-slate-800 pt-3 mt-3">
+        <div className="flex justify-between items-center mb-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xl">{isDriver ? '🚗' : '🙋‍♂️'}</span>
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                ID: {isDriver ? data.driver_id : data.passenger_id}
+            </span>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button 
+              onClick={openMaps}
+              className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-bold py-2 px-3 rounded-lg text-[10px] uppercase tracking-widest shadow-lg transition-all active:scale-95 flex items-center justify-center gap-1"
+              title="Abrir ruta en Google Maps"
+          >
+            <span>🗺️</span>
+            <span>Ver Ruta</span>
+          </button>
+          <button 
+              onClick={() => alert("Funcionalidad en desarrollo")} 
+              className={`flex-1 px-4 py-2 rounded-lg text-white text-[10px] font-bold uppercase tracking-widest shadow-lg transition-all active:scale-95 ${btnClass}`}
+          >
+             {isDriver ? 'Reservar' : 'Contactar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ==========================================
+// 2. APP PRINCIPAL
+// ==========================================
 export default function App() {
   const API_URL = 'http://127.0.0.1:8001/api'
-
-  // --- ESTADOS ---
-  const [loading, setLoading] = useState(false)
-  // eslint-disable-next-line no-unused-vars
-  const [error, setError] = useState(null)
   
+  // Datos y Estados
+  const [user] = useState({ id: 1, name: 'Viajero' })
   const [rides, setRides] = useState([])
   const [requests, setRequests] = useState([])
-  const [bookedRides, setBookedRides] = useState([]) 
+  
+  const [offer, setOffer] = useState({ origin: '', destination: '', date: '', price: '' })
+  const [reqData, setReqData] = useState({ origin: '', destination: '', date: '', price: '' })
 
-  const [selectedRide, setSelectedRide] = useState(null)
-  const [selectedRequest, setSelectedRequest] = useState(null)
-
-  const [offerForm, setOfferForm] = useState({ origin: '', destination: '', date: '', time: '', price: '', seats: 4 })
-  const [requestForm, setRequestForm] = useState({ origin: '', destination: '', date: '', time_start: '', time_end: '', price: '', is_flexible: true })
-
-  // --- API ---
   const fetchData = async () => {
-    setLoading(true)
-    setError(null)
     try {
-      const [resRides, resReqs] = await Promise.all([
-        fetch(`${API_URL}/rides/`), 
-        fetch(`${API_URL}/requests/`)
-      ])
-      
-      if (!resRides.ok || !resReqs.ok) throw new Error("Error en la API")
-      
-      setRides(await resRides.json())
-      setRequests(await resReqs.json())
-    } catch (err) {
-      console.error(err)
-      setError("No se pudo conectar con el servidor.")
-    } finally {
-      setLoading(false)
-    }
+      const [r1, r2] = await Promise.all([ fetch(`${API_URL}/rides/`), fetch(`${API_URL}/requests/`) ])
+      if (r1.ok) setRides(await r1.json())
+      if (r2.ok) setRequests(await r2.json())
+    } catch (e) { console.error(e) }
   }
 
   useEffect(() => { fetchData() }, [])
 
-  // --- HANDLERS ---
-  const handleCreateOffer = async (e) => {
+  // --- ANIMACIONES CSS (Inyectadas) ---
+  const styles = `
+    @keyframes wave {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    /* Animación de ola letra por letra */
+    .animate-wave { animation: wave 2s ease-in-out infinite; }
+    
+    @keyframes bounce-pin {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    .animate-bounce-pin { animation: bounce-pin 2s ease-in-out infinite; }
+
+    @keyframes shimmer {
+      from { background-position: 0% 0%; }
+      to { background-position: -200% 0%; }
+    }
+    .animate-shimmer { animation: shimmer 3s linear infinite; }
+  `
+
+  // Handlers
+  const handlePublishRide = async (e) => {
     e.preventDefault()
     try {
-      const res = await fetch(`${API_URL}/rides/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          origin: offerForm.origin,
-          destination: offerForm.destination,
-          departure_time: `${offerForm.date}T${offerForm.time}`,
-          price: offerForm.price,
-          available_seats: offerForm.seats,
-          driver: 1 
+        await fetch(`${API_URL}/rides/`, {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({...offer, departure_time: offer.date, price: parseInt(offer.price), available_seats: 4, driver: user.id})
         })
-      })
-      if (res.ok) {
-        alert("¡Oferta publicada!")
-        setOfferForm({origin: '', destination: '', date: '', time: '', price: '', seats: 4})
-        fetchData()
-      } else {
-        alert("Error al publicar oferta.")
-      }
-    // eslint-disable-next-line no-unused-vars
-    } catch (err) { alert("Error de conexión") }
+        alert("¡Publicado!"); setOffer({origin:'', destination:'', date:'', price:''}); fetchData();
+    } catch (e) { alert("Error") }
   }
 
-  const handleCreateRequest = async (e) => {
+  const handlePublishReq = async (e) => {
     e.preventDefault()
     try {
-      const res = await fetch(`${API_URL}/requests/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          origin: requestForm.origin,
-          destination: requestForm.destination,
-          date: requestForm.date,
-          time_window_start: requestForm.time_start,
-          time_window_end: requestForm.time_end,
-          is_flexible: requestForm.is_flexible,
-          proposed_price: requestForm.price || null,
-          passenger: 1
+        await fetch(`${API_URL}/requests/`, {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({...reqData, proposed_price: parseInt(reqData.price), passenger: user.id})
         })
-      })
-      if (res.ok) {
-        alert("¡Solicitud publicada!")
-        setRequestForm({origin: '', destination: '', date: '', time_start: '', time_end: '', price: '', is_flexible: true})
-        fetchData()
-      } else {
-        alert("Error al publicar solicitud.")
-      }
-    // eslint-disable-next-line no-unused-vars
-    } catch (err) { alert("Error de conexión") }
+        alert("¡Solicitado!"); setReqData({origin:'', destination:'', date:'', price:''}); fetchData();
+    } catch (e) { alert("Error") }
   }
 
-  const handleConfirmBooking = async () => {
-    try {
-      const res = await fetch(`${API_URL}/bookings/`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ ride: selectedRide.id, seats_booked: 1 })
-      })
-      if (res.ok) {
-        alert("¡Reserva Confirmada!")
-        setBookedRides([...bookedRides, selectedRide.id])
-        setSelectedRide(null)
-        fetchData()
-      } else {
-        alert("Error al reservar.")
-      }
-    // eslint-disable-next-line no-unused-vars
-    } catch (err) { alert("Error conexión") }
-  }
+  const handleOfferChange = (e) => setOffer({ ...offer, [e.target.name]: e.target.value })
+  const handleReqChange = (e) => setReqData({ ...reqData, [e.target.name]: e.target.value })
 
-  const handleContact = () => {
-    alert(`Mensaje enviado a ${selectedRequest.passenger_name}.`)
-    setSelectedRequest(null)
-  }
+  // Base para letras
+  const letterBase = "inline-block text-transparent bg-clip-text bg-gradient-to-b animate-wave"
 
-  const handleOfferChange = (e) => setOfferForm({...offerForm, [e.target.name]: e.target.value})
-  
-  const handleRequestChange = (e) => {
-    const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value
-    setRequestForm({...requestForm, [e.target.name]: val})
-  }
-
-  // --- SUB-COMPONENTES VISUALES ---
-  
-  const TicketCard = ({ type, data, onAction, isActionDisabled }) => {
-    const isDriver = type === 'driver'
-    const colorClass = isDriver ? 'border-l-4 border-l-cyan-400' : 'border-l-4 border-l-pink-500'
-    const btnClass = isDriver 
-        ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-900' 
-        : 'bg-pink-500 hover:bg-pink-400 text-white'
-
-    return (
-        <div className={`relative bg-slate-800 rounded-xl p-4 mb-3 shadow-lg flex flex-col gap-2 ${colorClass} group hover:translate-x-1 transition-transform duration-300`}>
-            {/* Muesca Decorativa */}
-            <div className="absolute -right-3 top-1/2 w-6 h-6 bg-[#0f172a] rounded-full transform -translate-y-1/2 z-10"></div>
-            <div className="border-r-2 border-dashed border-slate-600 absolute right-0 top-2 bottom-2 w-px"></div>
-
-            <div className="flex justify-between items-start pr-4">
-                <div>
-                    <h4 className="font-black text-white text-lg flex items-center gap-1">
-                        {data.origin} <span className="text-slate-500 text-xs">➜</span> {data.destination}
-                    </h4>
-                    <div className="text-xs text-slate-400 font-bold mt-1 flex gap-2">
-                        <span className="bg-slate-900/50 px-2 py-0.5 rounded">📅 {data.dateDisplay}</span>
-                        <span className="bg-slate-900/50 px-2 py-0.5 rounded">⏰ {data.timeDisplay}</span>
-                    </div>
-                </div>
-                <div className="text-right">
-                    {data.price && <span className={`block text-xl font-black ${isDriver ? 'text-cyan-400' : 'text-pink-400'}`}>${data.price}</span>}
-                    <span className="text-[10px] text-slate-500 uppercase font-bold">{isDriver ? 'Por asiento' : 'Presupuesto'}</span>
-                </div>
-            </div>
-
-            <div className="flex justify-between items-center pr-4 mt-1">
-                <div className="flex items-center gap-2">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${isDriver ? 'bg-cyan-900/50 text-cyan-200' : 'bg-pink-900/50 text-pink-200'}`}>
-                        {isDriver ? '🚗' : '🙋‍♂️'}
-                    </div>
-                    <span className="text-xs text-slate-300 font-bold">{data.user}</span>
-                </div>
-                
-                <button 
-                    onClick={onAction}
-                    disabled={isActionDisabled}
-                    className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider transition-colors shadow-lg ${isActionDisabled ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : btnClass}`}
-                >
-                    {isDriver ? (isActionDisabled ? 'Reservado' : 'Reservar') : 'Contactar'}
-                </button>
-            </div>
-        </div>
-    )
-  }
-
-  // --- RENDER ---
   return (
-    <div className="min-h-screen bg-[#0f172a] text-slate-200 font-sans p-4 relative overflow-hidden flex flex-col">
-      
-      {/* 1. ESTILOS GLOBALES */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;700;800&display=swap');
-        .font-logo { font-family: 'Fredoka', sans-serif; }
-        body { font-family: 'Nunito', sans-serif; }
-        
-        /* Animación OLA (Letras suben y bajan) */
-        @keyframes wave {
-            0%, 100% { transform: translateY(0); }
-            25% { transform: translateY(-15px); }
-            50% { transform: translateY(0); }
-        }
+    <div className="min-h-screen bg-slate-950 font-sans text-slate-200 selection:bg-cyan-500 selection:text-white overflow-x-hidden">
+      <style>{styles}</style>
 
-        /* Animación FLOTAR (Marker) */
-        .animate-float { animation: float 3s ease-in-out infinite; }
-        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
-
-        /* Animación BRILLO (Lema) */
-        @keyframes shimmer {
-            0% { color: #475569; text-shadow: none; }
-            50% { color: #e2e8f0; text-shadow: 0 0 8px rgba(255,255,255,0.8); }
-            100% { color: #475569; text-shadow: none; }
-        }
-        
-        .custom-scroll::-webkit-scrollbar { width: 6px; }
-        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
-        .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
-      `}</style>
-       {/* FONDO PLANO CALLEJERO (Minimalista Vectorial) */}
-        <div className="fixed inset-0 z-0 pointer-events-none">
-          <img
-            src="https://images.unsplash.com/photo-1577086663218-f213df63f707?q=80&w=2000&auto=format&fit=crop"
-            alt="Plano Urbano"
-            className="w-full h-full object-cover opacity-10 invert brightness-150 grayscale"
-          />
-
-          {/* Degradado suave inferior para integrar */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0f172a] via-transparent to-transparent" />
-        </div>
-
-
-      {/* 2. HEADER: LOGO ANIMADO + LEMA */}
-      <header className="flex-none bg-slate-900/80 backdrop-blur-md p-6 rounded-[2rem] border border-slate-800 flex flex-col md:flex-row justify-between items-center shadow-2xl z-50 mb-6 gap-6">
-        
-        <div className="flex flex-col md:flex-row items-center gap-8">
-            {/* Título Animado Letra por Letra */}
-            <h1 className="text-5xl md:text-7xl font-black font-logo tracking-wide drop-shadow-xl flex items-center gap-1">
+            {/* --- HERO HEADER: BANNER CONTINUO --- */}
+      <header className="sticky top-0 z-50 bg-slate-950/90 backdrop-blur-xl border-b border-slate-800 shadow-2xl py-4">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4">
+            
+            {/* BLOQUE IZQUIERDO: MARCA + LEMA */}
+            <div className="flex items-center gap-6">
                 
-                {/* Parte "Yo" (Cyan) */}
-                <span className="flex">
-                    {"Yo".split("").map((char, i) => (
-                        <span key={i} className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 inline-block" 
-                              style={{ animation: `wave 2s infinite ease-in-out`, animationDelay: `${i * 0.1}s` }}>
-                            {char}
-                        </span>
-                    ))}
-                </span>
-                
-                {/* Parte "Viajo" (Rosa) */}
-                <span className="flex ml-1">
-                    {"Viajo".split("").map((char, i) => (
-                        <span key={i} className="text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-rose-500 inline-block"
-                              style={{ animation: `wave 2s infinite ease-in-out`, animationDelay: `${(i + 2) * 0.1}s` }}>
-                            {char}
-                        </span>
-                    ))}
-                </span>
+                {/* 1. LOGO ANIMADO */}
+                <div className="flex items-baseline select-none filter drop-shadow-lg">
+                    <h1 className="text-4xl md:text-5xl font-black flex tracking-tighter">
+                        {/* YO (Cyan) */}
+                        <div className="flex">
+                            {['Y','o'].map((char, i) => (
+                                <span 
+                                    key={i} 
+                                    className="inline-block text-transparent bg-clip-text bg-gradient-to-b from-cyan-300 to-cyan-600 animate-wave"
+                                    style={{ animationDelay: `${i * 0.1}s` }}
+                                >
+                                    {char}
+                                </span>
+                            ))}
+                        </div>
+                        {/* VIAJO (Pink) */}
+                        <div className="flex ml-0.5">
+                            {['V','i','a','j','o'].map((char, i) => (
+                                <span 
+                                    key={i} 
+                                    className="inline-block text-transparent bg-clip-text bg-gradient-to-b from-pink-300 to-pink-600 animate-wave"
+                                    style={{ animationDelay: `${(i + 2) * 0.1}s` }}
+                                >
+                                    {char}
+                                </span>
+                            ))}
+                        </div>
+                    </h1>
 
-                {/* LOGO GOTA / MARKER (Punto final) */}
-                <div className="relative w-12 h-12 md:w-16 md:h-16 flex flex-col items-center justify-center ml-2 mt-2 animate-float">
-                    <svg className="w-full h-full text-yellow-400 drop-shadow-[0_0_15px_rgba(250,204,21,0.8)]" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"></path>
-                    </svg>
-                    <div className="w-3 h-3 md:w-4 md:h-4 bg-yellow-400 rounded-full mt-1 shadow-lg shadow-yellow-400/50"></div>
+                    {/* PIN ANIMADO */}
+                    <div className="ml-1 relative animate-bounce-pin group">
+                        <span className="text-yellow-400 text-4xl md:text-5xl drop-shadow-[0_0_10px_rgba(250,204,21,0.8)] relative z-10 font-black">!</span>
+                        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-3 h-1 bg-black/50 rounded-full blur-[1px] animate-pulse"></span>
+                    </div>
                 </div>
-            </h1>
 
-            {/* LEMA ANIMADO (Efecto Brillo) */}
-            <div className="hidden md:flex flex-col justify-center border-l-2 border-slate-700/50 pl-6 h-14">
-                <div className="flex text-lg font-bold font-logo uppercase tracking-widest">
-                    {"CONECTANDO PERSONAS".split("").map((char, i) => (
-                        <span key={i} className="text-slate-600" style={{ animation: `shimmer 3s infinite linear`, animationDelay: `${i * 0.05}s` }}>
-                            {char === ' ' ? '\u00A0' : char}
-                        </span>
-                    ))}
+                {/* SEPARADOR VERTICAL (Solo Desktop) */}
+                <div className="hidden md:block h-10 w-px bg-gradient-to-b from-transparent via-slate-700 to-transparent"></div>
+
+                {/* 2. LEMA (SHIMMER) */}
+                <div className="hidden md:flex flex-col justify-center leading-tight">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-slate-500 animate-shimmer bg-[linear-gradient(110deg,#475569,45%,#e2e8f0,55%,#475569)] bg-[length:200%_100%] bg-clip-text text-transparent">
+                        Conectando Personas
+                    </p>
+                    <p 
+                        className="text-[10px] font-bold uppercase tracking-[0.3em] text-slate-500 animate-shimmer bg-[linear-gradient(110deg,#475569,45%,#e2e8f0,55%,#475569)] bg-[length:200%_100%] bg-clip-text text-transparent"
+                        style={{ animationDelay: '1.5s' }}
+                    >
+                        Uniendo Destinos
+                    </p>
                 </div>
-                <div className="flex text-lg font-bold font-logo uppercase tracking-widest mt-[-4px]">
-                    {"UNIENDO DESTINOS".split("").map((char, i) => (
-                        <span key={i} className="text-slate-600" style={{ animation: `shimmer 3s infinite linear`, animationDelay: `${(i + 15) * 0.05}s` }}>
-                            {char === ' ' ? '\u00A0' : char}
-                        </span>
-                    ))}
+
+            </div>
+
+            {/* BLOQUE DERECHO: USUARIO */}
+            <div className="flex items-center gap-3 bg-slate-900/50 border border-slate-700/50 px-4 py-1.5 rounded-full hover:border-slate-600 transition cursor-default group">
+                <div className="flex flex-col text-right">
+                    <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest group-hover:text-cyan-400 transition">Sesión</span>
+                    <span className="text-xs font-bold text-slate-300">{user.name}</span>
+                </div>
+                <div className="h-8 w-8 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 p-0.5 shadow-lg shadow-cyan-500/20">
+                    <div className="h-full w-full bg-slate-950 rounded-full flex items-center justify-center text-xs">👤</div>
                 </div>
             </div>
-        </div>
-        
-        {/* Indicador de Estado */}
-        <div className="flex items-center gap-3 bg-slate-950/50 px-4 py-2 rounded-full border border-slate-700/50 self-center md:self-auto">
-             {loading && <span className="text-xs font-bold text-slate-500 animate-pulse">Sincronizando...</span>}
-             <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.8)]"></div>
+
         </div>
       </header>
 
-      {/* 3. GRID 2x2 PRINCIPAL */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-0">
-        
-        {/* === COLUMNA IZQUIERDA: MUNDO CONDUCTOR === */}
-        <div className="flex flex-col gap-4 h-full min-h-0">
+
+      {/* ==============================================
+          MAIN CONTENT
+      =============================================== */}
+      <div className="max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-2 gap-8 py-10 pb-20">
             
-            {/* 1. PUBLICAR OFERTA (FORMULARIO) */}
-            <div className="flex-none bg-gradient-to-br from-slate-900 to-slate-800 border-2 border-cyan-500/20 rounded-[2rem] p-6 shadow-xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none text-9xl text-cyan-500">🚗</div>
-                <h2 className="text-xl font-black text-white font-logo mb-4 flex items-center gap-2">
-                    <span className="text-cyan-400">1.</span> Publicar Viaje (conductor)
-                </h2>
-                <form className="space-y-3 relative z-10" onSubmit={handleCreateOffer}>
-                    <div className="flex gap-2">
-                        <input className="w-1/2 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm focus:border-cyan-500 outline-none text-white font-bold placeholder-slate-500 transition-colors" name="origin" onChange={handleOfferChange} placeholder="📍 Origen" required value={offerForm.origin}/>
-                        <input className="w-1/2 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm focus:border-cyan-500 outline-none text-white font-bold placeholder-slate-500 transition-colors" name="destination" onChange={handleOfferChange} placeholder="🏁 Destino" required value={offerForm.destination}/>
-                    </div>
-                    <div className="flex gap-2">
-                        <input className="w-1/3 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-400 cursor-pointer hover:bg-slate-900 transition-colors" name="date" onChange={handleOfferChange} required type="date" value={offerForm.date}/>
-                        <input className="w-1/3 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-400 cursor-pointer hover:bg-slate-900 transition-colors" name="time" onChange={handleOfferChange} required type="time" value={offerForm.time}/>
-                        <input className="w-1/3 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm focus:border-cyan-500 outline-none text-white font-bold placeholder-slate-500 transition-colors" name="price" onChange={handleOfferChange} placeholder="$ Precio" required type="number" value={offerForm.price}/>
-                    </div>
-                    <button className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-black py-2.5 rounded-xl transition shadow-lg shadow-cyan-500/20 text-sm uppercase tracking-wide transform active:scale-95">
-                        Crear Oferta
-                    </button>
-                </form>
-            </div>
-
-            {/* 2. LISTA DE OFERTAS (SCROLLABLE) */}
-            <div className="flex-1 bg-slate-900/40 border border-slate-800 rounded-[2rem] p-4 overflow-hidden flex flex-col relative">
-                <div className="flex justify-between items-center mb-2 px-2">
-                    <h3 className="text-sm font-bold text-cyan-400 uppercase tracking-wider">2. Ofertas Disponibles</h3>
-                    <span className="bg-cyan-900/30 text-cyan-300 text-xs px-2 py-0.5 rounded font-mono">{rides.length}</span>
-                </div>
-                <div className="flex-1 overflow-y-auto pr-1 custom-scroll">
-                    {rides.map(ride => (
-                        <TicketCard 
-                            key={ride.id} 
-                            type="driver" 
-                            data={{
-                                origin: ride.origin, destination: ride.destination,
-                                dateDisplay: new Date(ride.departure_time).toLocaleDateString(),
-                                timeDisplay: new Date(ride.departure_time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),
-                                price: ride.price, user: ride.driver_name || 'Conductor'
-                            }}
-                            onAction={() => setSelectedRide(ride)}
-                            isActionDisabled={bookedRides.includes(ride.id)}
-                        />
-                    ))}
-                    {rides.length === 0 && <p className="text-center text-slate-600 mt-10 italic">Sin viajes publicados...</p>}
-                </div>
-            </div>
-
-        </div>
-
-        {/* === COLUMNA DERECHA: MUNDO PASAJERO === */}
-        <div className="flex flex-col gap-4 h-full min-h-0">
-            
-            {/* 3. PUBLICAR SOLICITUD (FORMULARIO) */}
-            <div className="flex-none bg-gradient-to-bl from-slate-900 to-slate-800 border-2 border-pink-500/20 rounded-[2rem] p-6 shadow-xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none text-9xl text-pink-500">🙋‍♂️</div>
-                <h2 className="text-xl font-black text-white font-logo mb-4 flex items-center gap-2">
-                    <span className="text-pink-400">3.</span> Pedir Viaje (pasajero)
-                </h2>
-                <form className="space-y-3 relative z-10" onSubmit={handleCreateRequest}>
-                    <div className="flex gap-2">
-                        <input className="w-1/2 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm focus:border-pink-500 outline-none text-white font-bold placeholder-slate-500 transition-colors" name="origin" onChange={handleRequestChange} placeholder="📍 Origen" required value={requestForm.origin}/>
-                        <input className="w-1/2 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm focus:border-pink-500 outline-none text-white font-bold placeholder-slate-500 transition-colors" name="destination" onChange={handleRequestChange} placeholder="🏁 Destino" required value={requestForm.destination}/>
-                    </div>
-                    <div className="flex gap-2">
-                        <input className="w-1/3 bg-slate-950/50 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-400 cursor-pointer hover:bg-slate-900 transition-colors" name="date" onChange={handleRequestChange} required type="date" value={requestForm.date}/>
-                        <div className="w-2/3 bg-slate-950/50 border border-slate-700 rounded-xl p-1 flex items-center gap-1 hover:bg-slate-900 transition-colors">
-                            <input className="w-1/2 bg-transparent text-center text-xs text-white outline-none cursor-pointer" name="time_start" onChange={handleRequestChange} type="time" value={requestForm.time_start}/>
-                            <span className="text-slate-500 font-bold">-</span>
-                            <input className="w-1/2 bg-transparent text-center text-xs text-white outline-none cursor-pointer" name="time_end" onChange={handleRequestChange} type="time" value={requestForm.time_end}/>
+            {/* COLUMNA CONDUCTOR */}
+            <section className="space-y-6">
+                <div className="bg-slate-900 border border-cyan-500/20 p-6 rounded-3xl relative overflow-hidden shadow-2xl">
+                    <h2 className="relative text-xl font-black text-white mb-6 flex items-center gap-2">
+                        <span className="text-cyan-400 text-2xl">🚗</span> Publicar Oferta
+                    </h2>
+                    <form className="relative space-y-4" onSubmit={handlePublishRide}>
+                        <div className="flex gap-3">
+                            <input className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-white transition placeholder-slate-600" name="origin" onChange={handleOfferChange} placeholder="📍 Origen" required value={offer.origin}/>
+                            <input className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-white transition placeholder-slate-600" name="destination" onChange={handleOfferChange} placeholder="🏁 Destino" required value={offer.destination}/>
                         </div>
-                    </div>
-                    <button className="w-full bg-pink-600 hover:bg-pink-500 text-white font-black py-2.5 rounded-xl transition shadow-lg shadow-pink-500/20 text-sm uppercase tracking-wide transform active:scale-95">
-                        Solicitar Asiento
-                    </button>
-                </form>
-            </div>
-
-            {/* 4. LISTA DE SOLICITUDES (SCROLLABLE) */}
-            <div className="flex-1 bg-slate-900/40 border border-slate-800 rounded-[2rem] p-4 overflow-hidden flex flex-col relative">
-                <div className="flex justify-between items-center mb-2 px-2">
-                    <h3 className="text-sm font-bold text-pink-400 uppercase tracking-wider">4. Pasajeros Buscando</h3>
-                    <span className="bg-pink-900/30 text-pink-300 text-xs px-2 py-0.5 rounded font-mono">{requests.length}</span>
+                        <div className="flex gap-3">
+                            <input className="w-2/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-slate-300 transition" name="date" onChange={handleOfferChange} required type="date" value={offer.date}/>
+                            <input className="w-1/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-white transition placeholder-slate-600" name="price" onChange={handleOfferChange} placeholder="$ Precio" required type="number" value={offer.price}/>
+                        </div>
+                        <button className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black py-3 rounded-xl shadow-lg shadow-cyan-900/20 transition transform active:scale-[0.98] text-sm uppercase tracking-widest">
+                            PUBLICAR VIAJE
+                        </button>
+                    </form>
                 </div>
-                <div class="flex-1 overflow-y-auto pr-1 custom-scroll">
-                    {requests.map(req => (
-                        <TicketCard 
-                            key={req.id} 
-                            type="passenger" 
-                            data={{
-                                origin: req.origin, destination: req.destination,
-                                dateDisplay: req.date,
-                                timeDisplay: `${req.time_window_start?.slice(0,5)} - ${req.time_window_end?.slice(0,5)}`,
-                                price: req.proposed_price, user: req.passenger_name || 'Pasajero'
-                            }}
-                            onAction={() => setSelectedRequest(req)}
-                        />
-                    ))}
-                    {requests.length === 0 && <p className="text-center text-slate-600 mt-10 italic">Nadie busca viaje hoy...</p>}
+                <div>
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 pl-2">Ofertas Recientes</h3>
+                    {rides.map(r => <TicketCard key={r.id} data={r} isDriver={true} />)}
                 </div>
-            </div>
+            </section>
 
-        </div>
+            {/* COLUMNA PASAJERO */}
+            <section className="space-y-6">
+                <div className="bg-slate-900 border border-pink-500/20 p-6 rounded-3xl relative overflow-hidden shadow-2xl">
+                    <h2 className="relative text-xl font-black text-white mb-6 flex items-center gap-2">
+                        <span className="text-pink-400 text-2xl">🙋‍♂️</span> Pedir Viaje
+                    </h2>
+                    <form className="relative space-y-4" onSubmit={handlePublishReq}>
+                        <div className="flex gap-3">
+                            <input className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-white transition placeholder-slate-600" name="origin" onChange={handleReqChange} placeholder="📍 Origen" required value={reqData.origin}/>
+                            <input className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-white transition placeholder-slate-600" name="destination" onChange={handleReqChange} placeholder="🏁 Destino" required value={reqData.destination}/>
+                        </div>
+                        <div className="flex gap-3">
+                            <input className="w-2/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-slate-300 transition" name="date" onChange={handleReqChange} required type="date" value={reqData.date}/>
+                            <input className="w-1/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-white transition placeholder-slate-600" name="price" onChange={handleReqChange} placeholder="$ Oferta" required type="number" value={reqData.price}/>
+                        </div>
+                        <button className="w-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-black py-3 rounded-xl shadow-lg shadow-pink-900/20 transition transform active:scale-[0.98] text-sm uppercase tracking-widest">
+                            SOLICITAR ASIENTO
+                        </button>
+                    </form>
+                </div>
+                <div>
+                    <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4 pl-2">Solicitudes Recientes</h3>
+                    {requests.map(r => <TicketCard key={r.id} data={r} isDriver={false} />)}
+                </div>
+            </section>
+
       </div>
-
-      {/* --- MODAL DE RESERVA --- */}
-      {selectedRide && (
-        <div className="fixed inset-0 flex items-center justify-center p-4 z-50">
-          <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-sm" onClick={() => setSelectedRide(null)}></div>
-          <div className="bg-slate-800 border-2 border-indigo-500 rounded-[2.5rem] p-8 w-full max-w-sm shadow-2xl relative z-10 animate-float">
-            <h3 className="font-black text-white text-2xl text-center mb-2 font-logo">Confirmar Reserva</h3>
-            <p className="text-slate-400 text-center mb-6 text-sm font-bold">¿Te sumas al viaje?</p>
-            <div className="bg-slate-900 p-5 rounded-2xl mb-6 border border-slate-700">
-              <p className="text-center text-white text-sm font-bold mb-2">{selectedRide.origin} ➜ {selectedRide.destination}</p>
-              <p className="text-center text-indigo-400 text-3xl font-black">${selectedRide.price}</p>
-            </div>
-            <div className="flex gap-3">
-              <button className="flex-1 bg-slate-700 text-white font-bold py-3 rounded-xl hover:bg-slate-600 transition text-sm" onClick={() => setSelectedRide(null)}>Cancelar</button>
-              <button className="flex-1 bg-indigo-500 text-white font-bold py-3 rounded-xl hover:bg-indigo-600 shadow-lg shadow-indigo-500/30 transition text-sm transform active:scale-95" onClick={handleConfirmBooking}>¡Vamos!</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* --- MODAL DE CONTACTO --- */}
-      {selectedRequest && (
-        <div className="fixed inset-0 flex items-center justify-center p-4 z-50">
-          <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onClick={() => setSelectedRequest(null)}></div>
-          <div className="bg-slate-800 border-2 border-pink-500 rounded-[2.5rem] p-8 w-full max-w-sm shadow-2xl relative z-10">
-            <div className="text-center mb-6">
-                <h3 className="font-black text-white text-2xl font-logo mb-1">Enviar Mensaje</h3>
-                <p classname="text-slate-400 text-xs font-bold uppercase">Para: <span className="text-pink-400">{selectedRequest.passenger_name}</span></p>
-            </div>
-            <textarea 
-                className="w-full bg-slate-900 border-2 border-slate-700 rounded-2xl p-4 text-white text-sm font-bold mb-6 h-32 focus:border-pink-500 outline-none resize-none placeholder-slate-600 transition" 
-                placeholder="Hola, te puedo llevar..."
-            />
-            <div className="flex gap-3">
-              <button className="flex-1 bg-slate-700 text-white font-bold py-3 rounded-xl hover:bg-slate-600 transition text-sm" onClick={() => setSelectedRequest(null)}>Cancelar</button>
-              <button className="flex-1 bg-pink-500 text-white font-bold py-3 rounded-xl hover:bg-pink-600 shadow-lg shadow-pink-500/30 transition text-sm transform active:scale-95" onClick={handleContact}>ENVIAR</button>
-            </div>
-          </div>
-        </div>
-      )}
-
     </div>
   )
 }
+                
