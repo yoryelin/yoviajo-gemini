@@ -3,5 +3,6 @@ from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('rides.urls')),  # Conectamos nuestra app de viajes
+    path('api/', include('rides.urls')),
+    path('api/', include('users.urls')),
 ]
