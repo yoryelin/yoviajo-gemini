@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from './context/AuthContext'
+import ProfileModal from './components/ProfileModal' // [NEW]
 
 // ==========================================
 // 1. COMPONENTES UI (TARJETA)
@@ -8,9 +9,28 @@ const TicketCard = ({ data, isDriver, onReserve, user, authFetch, API_URL }) => 
   const borderClass = isDriver ? 'border-cyan-500 shadow-cyan-500/10' : 'border-pink-500 shadow-pink-500/10'
   const btnClass = isDriver ? 'bg-cyan-600 hover:bg-cyan-500' : 'bg-pink-600 hover:bg-pink-500'
 
-  const displayDate = data.departure_time
-    ? new Date(data.departure_time).toLocaleDateString()
-    : (data.date || 'Pendiente')
+  // Formateo inteligente de Fecha y Hora
+  const formatDateTime = () => {
+    if (isDriver) {
+      // Para Conductor: Mostrar fecha y hora de salida
+      if (!data.departure_time) return { date: data.date || 'Pendiente', time: '' }
+      const dt = new Date(data.departure_time)
+      return {
+        date: dt.toLocaleDateString(),
+        time: dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }
+    } else {
+      // Para Pasajero: Mostrar fecha y rango horario
+      return {
+        date: data.date || 'Pendiente',
+        time: (data.time_window_start && data.time_window_end)
+          ? `${data.time_window_start.slice(0, 5)} - ${data.time_window_end.slice(0, 5)}`
+          : ''
+      }
+    }
+  }
+
+  const { date: displayDate, time: displayTime } = formatDateTime()
 
   // Función para abrir Maps (Geolocalización - Corazón del sistema!)
   const openMaps = (e) => {
@@ -76,6 +96,11 @@ const TicketCard = ({ data, isDriver, onReserve, user, authFetch, API_URL }) => 
           <div className="mt-1 inline-flex items-center gap-2 bg-slate-950/50 px-2 py-1 rounded border border-slate-800">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">📅 {displayDate}</span>
           </div>
+          {displayTime && (
+            <div className="mt-1 ml-2 inline-flex items-center gap-2 bg-slate-950/50 px-2 py-1 rounded border border-slate-800">
+              <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider">⏰ {displayTime}</span>
+            </div>
+          )}
         </div>
         <div className="text-right ml-4">
           {data.price && <span className="text-2xl font-black text-white tracking-tighter">${data.price}</span>}
@@ -124,8 +149,9 @@ export default function App() {
   const [rides, setRides] = useState([])
   const [requests, setRequests] = useState([])
 
-  const [offer, setOffer] = useState({ origin: '', destination: '', date: '', price: '' })
-  const [reqData, setReqData] = useState({ origin: '', destination: '', date: '', price: '' })
+  const [offer, setOffer] = useState({ origin: '', destination: '', date: '', time_start: '08:00', time_end: '10:00', price: '' })
+  const [reqData, setReqData] = useState({ origin: '', destination: '', date: '', time_start: '08:00', time_end: '20:00', price: '' })
+  const [showProfileModal, setShowProfileModal] = useState(false) // [NEW]
 
   // Función para hacer fetch autenticado
   const authFetch = async (url, options = {}) => {
@@ -189,7 +215,7 @@ export default function App() {
         method: 'POST',
         body: JSON.stringify({
           ...offer,
-          departure_time: offer.date,
+          departure_time: `${offer.date}T${offer.time_start}`,
           price: parseInt(offer.price),
           available_seats: 4
         })
@@ -215,9 +241,10 @@ export default function App() {
         method: 'POST',
         body: JSON.stringify({
           ...reqData,
+          ...reqData,
           proposed_price: parseInt(reqData.price),
-          time_window_start: "08:00",
-          time_window_end: "20:00"
+          time_window_start: reqData.time_start,
+          time_window_end: reqData.time_end
         })
       })
 
@@ -307,12 +334,24 @@ export default function App() {
 
           {/* BLOQUE DERECHO: USUARIO */}
           <div className="flex items-center gap-3 bg-slate-900/50 border border-slate-700/50 px-4 py-1.5 rounded-full hover:border-slate-600 transition cursor-default group">
-            <div className="flex flex-col text-right">
-              <span className="text-[9px] text-slate-500 font-black uppercase tracking-widest group-hover:text-cyan-400 transition">Sesión</span>
-              <span className="text-xs font-bold text-slate-300">{user?.name || 'Usuario'}</span>
-            </div>
-            <div className="h-8 w-8 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 p-0.5 shadow-lg shadow-cyan-500/20">
-              <div className="h-full w-full bg-slate-950 rounded-full flex items-center justify-center text-xs">👤</div>
+            {/* User Profile */}
+            <div
+              className="flex items-center space-x-3 bg-slate-800/50 hover:bg-slate-700/50 p-2 rounded-xl border border-slate-700/50 transition cursor-pointer"
+              onClick={() => { console.log('Avatar Clicked!'); setShowProfileModal(true) }} // [DEBUG]
+            >
+              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 p-[2px]">
+                <div className="w-full h-full rounded-full bg-slate-900 flex items-center justify-center overflow-hidden">
+                  {user.profile?.avatar_url ? (
+                    <img src={user.profile.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-lg font-bold text-white uppercase">{user.username[0]}</span>
+                  )}
+                </div>
+              </div>
+              <div className="hidden md:block text-left">
+                <p className="text-sm font-bold text-white">{user.name || user.username}</p>
+                <p className="text-xs text-cyan-400 font-medium">Nivel 1</p>
+              </div>
             </div>
             <button
               onClick={logout}
@@ -344,8 +383,20 @@ export default function App() {
                 <input className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-white transition placeholder-slate-600" name="destination" onChange={handleOfferChange} placeholder="🏁 Destino" required value={offer.destination} />
               </div>
               <div className="flex gap-3">
-                <input className="w-2/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-slate-300 transition" name="date" onChange={handleOfferChange} required type="date" value={offer.date} />
-                <input className="w-1/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-white transition placeholder-slate-600" name="price" onChange={handleOfferChange} placeholder="$ Precio" required type="number" value={offer.price} />
+                <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-slate-300 transition" name="date" onChange={handleOfferChange} required type="date" value={offer.date} />
+              </div>
+              <div className="flex gap-3">
+                <div className="w-1/2 relative">
+                  <label className="absolute -top-2 left-2 text-[10px] bg-slate-900 px-1 text-cyan-400 font-bold">DESDE</label>
+                  <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-slate-300 transition" name="time_start" onChange={handleOfferChange} required type="time" value={offer.time_start} />
+                </div>
+                <div className="w-1/2 relative">
+                  <label className="absolute -top-2 left-2 text-[10px] bg-slate-900 px-1 text-cyan-400 font-bold">HASTA</label>
+                  <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-slate-300 transition" name="time_end" onChange={handleOfferChange} required type="time" value={offer.time_end} />
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-cyan-500 outline-none text-white transition placeholder-slate-600" name="price" onChange={handleOfferChange} placeholder="$ Precio" required type="number" value={offer.price} />
               </div>
               <button className="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black py-3 rounded-xl shadow-lg shadow-cyan-900/20 transition transform active:scale-[0.98] text-sm uppercase tracking-widest">
                 PUBLICAR VIAJE
@@ -370,8 +421,20 @@ export default function App() {
                 <input className="w-1/2 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-white transition placeholder-slate-600" name="destination" onChange={handleReqChange} placeholder="🏁 Destino" required value={reqData.destination} />
               </div>
               <div className="flex gap-3">
-                <input className="w-2/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-slate-300 transition" name="date" onChange={handleReqChange} required type="date" value={reqData.date} />
-                <input className="w-1/3 bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-white transition placeholder-slate-600" name="price" onChange={handleReqChange} placeholder="$ Oferta" required type="number" value={reqData.price} />
+                <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-slate-300 transition" name="date" onChange={handleReqChange} required type="date" value={reqData.date} />
+              </div>
+              <div className="flex gap-3">
+                <div className="w-1/2 relative">
+                  <label className="absolute -top-2 left-2 text-[10px] bg-slate-900 px-1 text-pink-400 font-bold">DESDE</label>
+                  <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-slate-300 transition" name="time_start" onChange={handleReqChange} required type="time" value={reqData.time_start} />
+                </div>
+                <div className="w-1/2 relative">
+                  <label className="absolute -top-2 left-2 text-[10px] bg-slate-900 px-1 text-pink-400 font-bold">HASTA</label>
+                  <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-slate-300 transition" name="time_end" onChange={handleReqChange} required type="time" value={reqData.time_end} />
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <input className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm focus:border-pink-500 outline-none text-white transition placeholder-slate-600" name="price" onChange={handleReqChange} placeholder="$ Oferta (Opcional)" type="number" value={reqData.price} />
               </div>
               <button className="w-full bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-black py-3 rounded-xl shadow-lg shadow-pink-900/20 transition transform active:scale-[0.98] text-sm uppercase tracking-widest">
                 SOLICITAR ASIENTO
@@ -385,6 +448,15 @@ export default function App() {
         </section>
 
       </div>
+      <ProfileModal
+        isOpen={showProfileModal}
+        onClose={() => setShowProfileModal(false)}
+        user={user}
+        API_URL={API_URL}
+        authFetch={authFetch}
+        onUpdate={(updatedUser) => setUser(updatedUser)}
+      />
+
     </div>
   )
 }
